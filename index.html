@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trinity Upload</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#c62828">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Trinity Upload">
+<style>
+  body{margin:0;font-family:system-ui,-apple-system,Roboto,sans-serif;background:#fff5f5;color:#222;
+       min-height:100vh;display:flex;align-items:center;justify-content:center;text-align:center}
+  .box{padding:28px 22px;max-width:380px}
+  img{width:96px;height:96px;border-radius:22px;box-shadow:0 4px 14px rgba(0,0,0,.18)}
+  h1{font-size:24px;margin:16px 0 6px}
+  p{font-size:15px;line-height:1.45;color:#555;margin:8px 0}
+  button,a.btn{display:block;width:100%;box-sizing:border-box;margin:14px 0 0;padding:14px;border:0;border-radius:12px;
+       font-size:17px;font-weight:600;text-decoration:none;cursor:pointer}
+  .primary{background:#c62828;color:#fff}
+  .secondary{background:#fff;color:#c62828;border:2px solid #c62828 !important}
+  .hidden{display:none}
+  .steps{text-align:left;background:#fff;border-radius:12px;padding:12px 16px;margin-top:16px;font-size:14px;color:#444}
+  .steps ol{margin:6px 0;padding-left:20px}
+</style>
+</head>
+<body>
+<div class="box">
+  <img src="icon-192.png" alt="">
+  <h1>Trinity Upload</h1>
+  <p id="msg">Install this app on your phone to scan and upload documents.</p>
+
+  <button id="installBtn" class="primary hidden">Install app</button>
+  <a id="openBtn" class="btn secondary" href="#">Open Trinity Upload</a>
+
+  <div id="manual" class="steps">
+    <b>If no Install button appears:</b>
+    <ol>
+      <li>Open this page in <b>Chrome</b>.</li>
+      <li>Tap <b>⋮</b> (top right).</li>
+      <li>Tap <b>Install app</b> (or <b>Add to Home screen</b> → <b>Install</b>).</li>
+    </ol>
+    iPhone: Safari → Share → Add to Home Screen.
+  </div>
+</div>
+
+<script>
+  // The real Trinity Upload app (Google Apps Script).
+  var APP_URL = 'https://script.google.com/macros/s/AKfycbysyfWN1GzGcY09jw070rWu4JFWZNnqDcb4xbT-6fvH092izrn1b92a3vEkNIEGbj6dLA/exec';
+
+  document.getElementById('openBtn').href = APP_URL;
+
+  var standalone = window.matchMedia('(display-mode: standalone)').matches ||
+                   window.navigator.standalone === true;
+
+  // Opened from the installed app icon: go straight into Trinity Upload.
+  if (standalone) {
+    document.getElementById('msg').textContent = 'Opening…';
+    document.getElementById('manual').classList.add('hidden');
+    window.location.replace(APP_URL);
+  }
+
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js').catch(function(){});
+  }
+
+  var deferred = null;
+  window.addEventListener('beforeinstallprompt', function (e) {
+    e.preventDefault();
+    deferred = e;
+    document.getElementById('installBtn').classList.remove('hidden');
+  });
+  document.getElementById('installBtn').addEventListener('click', function () {
+    if (!deferred) return;
+    deferred.prompt();
+    deferred.userChoice.finally(function () {
+      deferred = null;
+      document.getElementById('installBtn').classList.add('hidden');
+    });
+  });
+  window.addEventListener('appinstalled', function () {
+    document.getElementById('msg').textContent = 'Installed. Open Trinity Upload from your home screen.';
+    document.getElementById('manual').classList.add('hidden');
+  });
+</script>
+</body>
+</html>
