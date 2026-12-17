@@ -74,6 +74,31 @@
     f.allow = 'camera *; microphone *; clipboard-write *; fullscreen *';
     f.allowFullscreen = true;
     document.body.appendChild(f);
+
+    // Phone Back button: Trinity Upload runs in frames from Google, so Back used to
+    // close the app. When the app is on any screen other than home it tells this
+    // page; we keep one history step for it, and Back sends the app back one screen
+    // (same as its own "‹ Back"). On the home screen Back closes the app as usual.
+    var pushed = false, selfBack = false;
+    function bcast(w, m) {
+      try { w.postMessage(m, '*'); } catch (e) {}
+      try { for (var i = 0; i < w.frames.length; i++) bcast(w.frames[i], m); } catch (e) {}
+    }
+    window.addEventListener('message', function (e) {
+      var d = e.data;
+      if (!d || d.trvUpload !== 'nav') return;
+      var host = ''; try { host = new URL(e.origin).hostname; } catch (x) {}
+      if (!/(^|\.)googleusercontent\.com$|(^|\.)google\.com$/.test(host)) return;
+      if (d.away) {
+        if (!pushed) { history.pushState({ upload: 1 }, ''); pushed = true; }
+      } else if (pushed) {
+        pushed = false; selfBack = true; history.back();
+      }
+    });
+    window.addEventListener('popstate', function () {
+      if (selfBack) { selfBack = false; return; }
+      if (pushed) { pushed = false; bcast(f.contentWindow, { trvUpload: 'back' }); }
+    });
   } else if (standalone) {
     window.location.replace(APP_URL);
   }
