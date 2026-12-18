@@ -99,6 +99,45 @@
       if (selfBack) { selfBack = false; return; }
       if (pushed) { pushed = false; bcast(f.contentWindow, { trvUpload: 'back' }); }
     });
+
+    // Share to Trinity Upload (18-12): a document shared from WhatsApp (or any app) arrives
+    // here as ?shared=1, with the files kept by sw.js in this phone's storage. We take them
+    // out and hand them to Trinity Upload inside the frame (its "sharein" block), which asks
+    // for the godown and the document tile and then adds them like "📎 Attach file".
+    if (/[?&]shared=1/.test(location.search)) {
+      history.replaceState(null, '', location.pathname + '?app=1');
+      takeShared().then(function (files) {
+        if (!files || !files.length) return;
+        var got = false;
+        var send = function () { if (!got) bcast(f.contentWindow, { trvUpload: 'share', files: files }); };
+        window.addEventListener('message', function (e) {
+          var d = e.data;
+          if (!d || (d.trvUpload !== 'ready' && d.trvUpload !== 'shareOk')) return;
+          var host = ''; try { host = new URL(e.origin).hostname; } catch (x) {}
+          if (!/(^|\.)googleusercontent\.com$|(^|\.)google\.com$/.test(host)) return;
+          if (d.trvUpload === 'shareOk') got = true; else send();
+        });
+        // keep offering until the app inside says it has them (it may still be loading)
+        var timer = setInterval(function () { if (got) clearInterval(timer); else send(); }, 1500);
+        f.addEventListener('load', send);
+      });
+    }
+    function takeShared() {
+      return new Promise(function (res) {
+        try {
+          var r = indexedDB.open('trv-share', 1);
+          r.onupgradeneeded = function () { r.result.createObjectStore('files'); };
+          r.onerror = function () { res([]); };
+          r.onsuccess = function () {
+            var db = r.result, tx = db.transaction('files', 'readwrite'), st = tx.objectStore('files');
+            var g = st.get('pending'), out = [];
+            g.onsuccess = function () { out = (g.result && g.result.files) || []; st.delete('pending'); };
+            tx.oncomplete = function () { db.close(); res(out); };
+            tx.onerror = function () { db.close(); res(out); };
+          };
+        } catch (e) { res([]); }
+      });
+    }
   } else if (standalone) {
     window.location.replace(APP_URL);
   }
